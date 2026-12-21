@@ -17,7 +17,7 @@
 #crop button{min-height:42px} .slot button.adjust{background:#dcf6ba;color:#182212}
 button:disabled{opacity:.42;cursor:default} </style>
 <header><img id=brand><span style="margin-right:auto">電郵生成器</span><label class=file>開啟專案<input hidden type=file accept=".json" id=loadFile></label><button onclick="saveProject()">儲存專案</button><button onclick="exportMail(false)">匯出 HTML</button><button class=primary onclick="exportMail(true)">下載 EML 草稿</button></header>
-<main><aside><b>照片上傳</b><br><small>上傳後可縮放、拖曳，按「套用」完成。依郵件順序排列，手機版先左後右。支援 JPG、PNG、GIF。</small><div class="photos" id="photos"></div><b>內容與版面</b><p id=status></p><div id=form></div><nav><select id=kind><option>圖片</option><option>雙欄圖片</option><option>文字</option><option>按鈕</option><option>導覽</option></select><button onclick="add()">＋ 新增區塊</button></nav>
+<main><aside><b>照片上傳</b><br><small>上傳後可縮放、拖曳，按「套用」完成。依郵件順序排列，手機版先左後右。支援 JPG、PNG、GIF。</small><div class="photos" id="photos"></div><b>內容與版面</b><p id="weight" role="status">HTML 和 EML 匯出時會自動壓縮至 10 MB 以下。專案保留原圖。</p><p id=status></p><div id=form></div><nav><select id=kind><option>圖片</option><option>雙欄圖片</option><option>文字</option><option>按鈕</option><option>導覽</option></select><button onclick="add()">＋ 新增區塊</button></nav>
 <small>交接時請分享編輯器與儲存的 JSON 專案。關閉前請儲存。HTML 用於寄信平台，請填入公開圖片網址。EML 會內嵌本機圖片。寄送前請確認退訂設定並實際試寄。</small></aside>
 <section><nav id=sizes><b>點選預覽文字即可編輯</b><button class=on onclick="size(this,1000)">桌機</button><button onclick="size(this,768)">平板</button><button onclick="size(this,375)">手機</button><button onclick="size(this,320)">小螢幕</button></nav><iframe title="郵件預覽" sandbox="allow-same-origin" id=preview></iframe></section></main>
 
@@ -35,7 +35,7 @@ let d={設定:{主旨:copy(2),預覽文字:copy(5),標誌:logo,標誌寬度:145,
 {類型:'導覽',左:copy(1),左網址:'',中:copy(1),中網址:'',右:copy(1),右網址:''},
 {類型:'圖片',...photo()},{類型:'文字',小標:copy(2),標題:copy(2),內文:copy(32)},{...cta},{類型:'雙欄圖片',...pair()},{類型:'雙欄圖片',...pair()},{...cta}]};
 function keys(a){return ['','2','3'].filter(k=>('標籤'+k) in a)}
-function render(files,editing=false){
+function render(files,editing=false,project=d){const d=project;
 function field(obj,key){
 let n=obj===d.設定?-1:d.區塊.indexOf(obj);
 return editing?'<span contenteditable="plaintext-only" data-id="'+n+'-'+key+'" aria-label="'+key+'" style="white-space:pre-wrap">'+esc(obj[key])+'</span>':txt(obj[key])
@@ -62,7 +62,7 @@ return '<td align="center" width="'+100/list.length+'%" style="padding:0 3px"><'
 }).join('')+'</tr></table>','20px 5px 30px');break}
 }}
 return '<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>'+esc(s.主旨)+'</title><style>@media(max-width:480px){.half{box-sizing:border-box;border-right:0!important;border-bottom:1px solid white;display:block!important;width:100%!important}.half img{max-width:100%!important}}</style></head><body style="margin:0;background:#f4f4f4;font-family:Arial,sans-serif;overflow-wrap:anywhere"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">'+esc(s.預覽文字)+'</div><center><!--[if mso]><table width="600"><tr><td><![endif]--><table role="presentation" cellspacing="0" cellpadding="0" width="100%" style="max-width:600px;background:white;table-layout:fixed;color:#141414">'+out+row('<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding:10px 13px">'+pic(icons[0],'官網',24,s.官網圖示網址??home)+'</td><td style="padding:10px 13px">'+pic(icons[1],'Instagram',24,s.IG圖示網址??ig)+'</td></tr></table>')+row('<div style="font-size:12px;line-height:2;color:#666">'+field(s,'頁尾')+(url(s.退訂網址)?'<br>'+link(s.退訂網址,'<u>'+field(s,'退訂文字')+'</u>'):'')+'</div>'+ (editing||s.版權文字?'<div style="margin-top:15px;font:10px/16px Arial,sans-serif;color:#777">'+field(s,'版權文字')+'</div>':''),'24px')+'</table><!--[if mso]></td></tr></table><![endif]--></center></body></html>'}
-function issues(){let j=JSON.stringify(d);return [d.區塊.some(a=>('圖片' in a&&!a.圖片)||('右圖' in a&&!a.右圖))?'仍有替換照，請上傳商品圖片':'',d.區塊.some(a=>a.類型==='按鈕'&&keys(a).some(k=>!url(a['連結'+k])))?'購物按鈕缺少網址':'',!url(d.設定.退訂網址)?'尚未設定退訂網址':'',j.includes('data:image/')?'HTML 含內嵌圖片，部分信箱無法顯示，建議改填公開網址或使用 EML':''].filter(Boolean).join('。')}
+function issues(){let j=JSON.stringify(d,(k,v)=>k==="_crop"?undefined:v);return [d.區塊.some(a=>('圖片' in a&&!a.圖片)||('右圖' in a&&!a.右圖))?'仍有替換照，請上傳商品圖片':'',d.區塊.some(a=>a.類型==='按鈕'&&keys(a).some(k=>!url(a['連結'+k])))?'購物按鈕缺少網址':'',!url(d.設定.退訂網址)?'尚未設定退訂網址':'',j.includes('data:image/')?'HTML 含內嵌圖片，部分信箱無法顯示，建議改填公開網址或使用 EML':''].filter(Boolean).join('。')}
 function update(){let f=$('preview'),y=f.contentWindow.scrollY;f.onload=()=>{
 let doc=f.contentDocument,style=doc.createElement('style');
 style.textContent='[data-id]{cursor:text;outline-offset:3px}[data-id]:hover,[data-id]:focus{outline:2px solid #77bb43}[data-id]:empty:before{content:attr(aria-label);opacity:.55}';
@@ -159,12 +159,49 @@ function add(){let k=$('kind').value;d.區塊.push({類型:k,...({'圖片':photo
 function download(ext,str,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([str],{type}));a.download='CHRONIC.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function saveProject(){download('json',JSON.stringify(d),'application/json')}
 $('loadFile').onchange=async e=>{let old=d;try{let o=JSON.parse(await e.target.files[0].text());if(!Array.isArray(o.區塊)||!o.設定)throw Error();d=o;draw()}catch{d=old;draw();alert('請選擇編輯器儲存的 JSON 專案')}e.target.value=''}
-function exportMail(eml){
-if(issues()&&!confirm(issues()+'。仍要匯出草稿嗎？'))return;
-if(!eml)return download('html',render(),'text/html');
-let files=[],html=render(files),enc=x=>btoa(unescape(encodeURIComponent(x))),wrap=x=>x.match(/.{1,76}/g).join('\r\n'),parts=['X-Unsent: 1','Subject: =?UTF-8?B?'+enc(d.設定.主旨)+'?=','MIME-Version: 1.0','Content-Type: multipart/related; boundary="chronic_mail"','','--chronic_mail','Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',wrap(enc(html))];
+function serialize(eml,d){
+if(!eml)return render(null,false,d);
+let files=[],html=render(files,false,d),enc=x=>btoa(unescape(encodeURIComponent(x))),wrap=x=>x.match(/.{1,76}/g).join('\r\n'),parts=['X-Unsent: 1','Subject: =?UTF-8?B?'+enc(d.設定.主旨)+'?=','MIME-Version: 1.0','Content-Type: multipart/related; boundary="chronic_mail"','','--chronic_mail','Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',wrap(enc(html))];
 files.forEach((x,i)=>parts.push('--chronic_mail','Content-Type: '+x.split(';')[0].slice(5),'Content-ID: <img'+i+'@chronic.local>','Content-Disposition: inline','Content-Transfer-Encoding: base64','',wrap(x.split(',')[1])));
-download('eml',parts.concat('--chronic_mail--','').join('\r\n'),'message/rfc822')}
+return parts.concat('--chronic_mail--','').join('\r\n')}
+async function exportMail(eml){
+if(issues()&&!confirm(issues()+'。仍要匯出草稿嗎？'))return;
+const limit=10000000,buttons=document.querySelectorAll('header button'),status=$('weight'),ext=eml?'eml':'html';
+buttons.forEach(b=>b.disabled=true);
+try{
+let project={設定:{...d.設定},區塊:d.區塊.map(a=>({...a}))},pics=[];
+for(let obj of [project.設定,...project.區塊]){
+for(let k of ['圖片','右圖','標誌'])if(/^data:image/i.test(obj[k]))pics.push({obj,k,src:obj[k]})
+}
+let steps=[[1,1],[1,.87],[1,.76],[.85,.71],[.7,.66],[.55,.6],[.4,.55],[.28,.5],[.18,.42],[.1,.35],[.05,.3]];
+for(let [ratio,quality] of steps){
+status.textContent=quality===1?'正在檢查檔案大小…':'正在壓縮照片，請稍候…';
+if(quality<1){
+let cache=new Map();
+for(let {obj,k,src} of pics){
+if(src.length<12000)continue;
+if(!cache.has(src)){
+let im=new Image;im.src=src;await im.decode();
+let c=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.width,im.height))*ratio;
+c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));
+let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,c.width,c.height);
+cache.set(src,c.toDataURL('image/jpeg',quality));c.width=1;im.src='';await new Promise(r=>setTimeout(r,0))
+}
+if(cache.get(src).length<obj[k].length)obj[k]=cache.get(src)
+}}
+if(pics.reduce((n,p)=>n+p.obj[p.k].length,0)>=limit)continue;
+let str=serialize(eml,project),bytes=new Blob([str]).size;
+if(bytes<limit){
+let info=ext.toUpperCase()+' 匯出大小 '+(Math.floor(bytes/1000)/1000).toFixed(3)+' MB（'+bytes.toLocaleString()+' 位元組）';
+status.textContent=info+(quality===1?'，無需額外壓縮。':'，已壓縮，專案原圖不變。');
+download(ext,str,eml?'message/rfc822':'text/html');return
+}
+if(!pics.length)break
+}
+throw Error('壓縮後仍達 10 MB，請減少圖片或區塊後重試。')
+}catch(e){status.textContent='未匯出。'+e.message;alert(status.textContent)}
+finally{buttons.forEach(b=>b.disabled=false)}
+}
 draw()
 </script></html>
 
