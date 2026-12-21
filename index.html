@@ -15,7 +15,7 @@
 #stage{display:block;margin:auto;touch-action:none;cursor:grab;max-width:100%;max-height:49dvh;width:auto;height:auto}
 #crop nav{padding:9px 0}#zoom{width:48%;margin:0;accent-color:#294b22;touch-action:none}
 #crop button{min-height:42px} .slot button.adjust{background:#dcf6ba;color:#182212}
-</style>
+button:disabled{opacity:.42;cursor:default} </style>
 <header><img id=brand><span style="margin-right:auto">電郵生成器</span><label class=file>開啟專案<input hidden type=file accept=".json" id=loadFile></label><button onclick="saveProject()">儲存專案</button><button onclick="exportMail(false)">匯出 HTML</button><button class=primary onclick="exportMail(true)">下載 EML 草稿</button></header>
 <main><aside><b>照片上傳</b><br><small>上傳後可縮放、拖曳，按「套用」完成。依郵件順序排列，手機版先左後右。支援 JPG、PNG、GIF。</small><div class="photos" id="photos"></div><b>內容與版面</b><p id=status></p><div id=form></div><nav><select id=kind><option>圖片</option><option>雙欄圖片</option><option>文字</option><option>按鈕</option><option>導覽</option></select><button onclick="add()">＋ 新增區塊</button></nav>
 <small>交接時請分享編輯器與儲存的 JSON 專案。關閉前請儲存。HTML 用於寄信平台，請填入公開圖片網址。EML 會內嵌本機圖片。寄送前請確認退訂設定並實際試寄。</small></aside>
@@ -34,6 +34,7 @@ const photo=()=>({圖片:'',替代文字:'替換照',連結:''}),pair=()=>({...p
 let d={設定:{主旨:copy(2),預覽文字:copy(5),標誌:logo,標誌寬度:145,首頁:home,官網圖示網址:home,IG圖示網址:ig,按鈕顏色:'#141414',版權文字:'© 2026 CHRONIC. All rights reserved.',頁尾:copy(3),退訂文字:copy(1),退訂網址:''},區塊:[
 {類型:'導覽',左:copy(1),左網址:'',中:copy(1),中網址:'',右:copy(1),右網址:''},
 {類型:'圖片',...photo()},{類型:'文字',小標:copy(2),標題:copy(2),內文:copy(32)},{...cta},{類型:'雙欄圖片',...pair()},{類型:'雙欄圖片',...pair()},{...cta}]};
+function keys(a){return ['','2','3'].filter(k=>('標籤'+k) in a)}
 function render(files,editing=false){
 function field(obj,key){
 let n=obj===d.設定?-1:d.區塊.indexOf(obj);
@@ -53,10 +54,15 @@ case '導覽':out+=row('<table role="presentation" width="100%" style="font-size
 case '圖片':out+=row(im());break;
 case '雙欄圖片':out+=row('<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed"><tr><td class="half" width="50%" valign="top" style="border-right:1px solid #fff">'+im()+'</td><td class="half" width="50%" valign="top">'+pic(a.右圖,a.右圖說明,300,a.右圖連結)+'</td></tr></table>','1px 0 0');break;
 case '文字':out+=row('<div style="font-size:12px;letter-spacing:2px;text-transform:uppercase">'+field(a,'小標')+'</div><div style="font-size:30px;font-weight:bold;margin:8px 0 16px">'+field(a,'標題')+'</div><div style="font-size:15px;line-height:1.6">'+field(a,'內文')+'</div>','30px 7% 8px');break;
-case '按鈕':out+=row(link(a.連結,'<span style="display:inline-block;background:'+(/^#[a-f0-9]{6}$/i.test(s.按鈕顏色)?s.按鈕顏色:'#111')+';color:white;padding:16px 25px;font-size:13px;font-weight:bold;letter-spacing:1px">'+field(a,'標籤')+'</span>'),'20px 8px 30px')
+case '按鈕':{
+let list=keys(a),color=/^#[a-f0-9]{6}$/i.test(s.按鈕顏色)?s.按鈕顏色:'#111';
+out+=row('<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:'+list.length*194+'px;table-layout:fixed;border-spacing:0"><tr>'+list.map(k=>{
+let href=url(a['連結'+k]),tag=href&&!editing?'a':'div';
+return '<td align="center" width="'+100/list.length+'%" style="padding:0 3px"><'+tag+(tag==='a'?' href="'+href+'"':'')+' style="display:block;background:'+color+';color:#fff;text-decoration:none;padding:15px 4px;font:700 13px/18px Arial,sans-serif;word-break:break-word;overflow-wrap:anywhere">'+field(a,'標籤'+k)+'</'+tag+'></td>'
+}).join('')+'</tr></table>','20px 5px 30px');break}
 }}
 return '<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>'+esc(s.主旨)+'</title><style>@media(max-width:480px){.half{box-sizing:border-box;border-right:0!important;border-bottom:1px solid white;display:block!important;width:100%!important}.half img{max-width:100%!important}}</style></head><body style="margin:0;background:#f4f4f4;font-family:Arial,sans-serif;overflow-wrap:anywhere"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">'+esc(s.預覽文字)+'</div><center><!--[if mso]><table width="600"><tr><td><![endif]--><table role="presentation" cellspacing="0" cellpadding="0" width="100%" style="max-width:600px;background:white;table-layout:fixed;color:#141414">'+out+row('<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding:10px 13px">'+pic(icons[0],'官網',24,s.官網圖示網址??home)+'</td><td style="padding:10px 13px">'+pic(icons[1],'Instagram',24,s.IG圖示網址??ig)+'</td></tr></table>')+row('<div style="font-size:12px;line-height:2;color:#666">'+field(s,'頁尾')+(url(s.退訂網址)?'<br>'+link(s.退訂網址,'<u>'+field(s,'退訂文字')+'</u>'):'')+'</div>'+ (editing||s.版權文字?'<div style="margin-top:15px;font:10px/16px Arial,sans-serif;color:#777">'+field(s,'版權文字')+'</div>':''),'24px')+'</table><!--[if mso]></td></tr></table><![endif]--></center></body></html>'}
-function issues(){let j=JSON.stringify(d);return [d.區塊.some(a=>('圖片' in a&&!a.圖片)||('右圖' in a&&!a.右圖))?'仍有替換照，請上傳商品圖片':'',d.區塊.some(a=>a.類型==='按鈕'&&!url(a.連結))?'購物按鈕缺少網址':'',!url(d.設定.退訂網址)?'尚未設定退訂網址':'',j.includes('data:image/')?'HTML 含內嵌圖片，部分信箱無法顯示，建議改填公開網址或使用 EML':''].filter(Boolean).join('。')}
+function issues(){let j=JSON.stringify(d);return [d.區塊.some(a=>('圖片' in a&&!a.圖片)||('右圖' in a&&!a.右圖))?'仍有替換照，請上傳商品圖片':'',d.區塊.some(a=>a.類型==='按鈕'&&keys(a).some(k=>!url(a['連結'+k])))?'購物按鈕缺少網址':'',!url(d.設定.退訂網址)?'尚未設定退訂網址':'',j.includes('data:image/')?'HTML 含內嵌圖片，部分信箱無法顯示，建議改填公開網址或使用 EML':''].filter(Boolean).join('。')}
 function update(){let f=$('preview'),y=f.contentWindow.scrollY;f.onload=()=>{
 let doc=f.contentDocument,style=doc.createElement('style');
 style.textContent='[data-id]{cursor:text;outline-offset:3px}[data-id]:hover,[data-id]:focus{outline:2px solid #77bb43}[data-id]:empty:before{content:attr(aria-label);opacity:.55}';
@@ -127,6 +133,21 @@ let root=$('form');root.replaceChildren();
 [d.設定,...d.區塊].forEach((a,j)=>{
 let i=j-1,t=document.createElement('details'),h=document.createElement('summary');root.append(t);t.open=i===open;t.append(h);h.textContent=j?(Object.values(names[i]).join(' / ')||j+'　'+a.類型):'郵件設定與頁尾';
 if(j)for(let [name,step] of [['↑',-1],['↓',1],['複製',2],['刪除',0]]){let b=document.createElement('button');b.textContent=name;h.append(b);b.onclick=e=>{e.preventDefault();let r=d.區塊;if(!step){if(!confirm('刪除此區塊？'))return;r.splice(i,1)}else if(step===2)r.splice(i+1,0,structuredClone(a));else if(r[i+step])r.splice(i+step,0,...r.splice(i,1));else return;draw(step===2?i+1:i+step)}}
+if(a.類型==='按鈕'){
+let list=keys(a);h.firstChild.textContent=j+'　並排按鈕 '+list.length+'/3';
+let addOne=document.createElement('button');addOne.textContent='＋ 新增並排按鈕';addOne.className='primary';addOne.disabled=list.length>=3;
+addOne.onclick=()=>{let n=list.length+1;if(n>3)return;a['標籤'+n]='可替換';a['連結'+n]='';draw(i);$(i+'-標籤'+n).select()};t.append(addOne);
+list.forEach((k,p)=>{
+let box=document.createElement('div');box.style='margin:12px 0;padding:12px;background:#f4f5f2;border-radius:8px';t.append(box);
+let label=document.createElement('label'),x=document.createElement('input'),u=document.createElement('input'),toggle=document.createElement('button'),remove=document.createElement('button');
+label.textContent='按鈕 '+(p+1)+' 文字';x.id=i+'-標籤'+k;x.value=a['標籤'+k];x.oninput=()=>{a['標籤'+k]=x.value;update()};label.append(x);
+u.type='url';u.placeholder='https://…';u.hidden=true;u.value=a['連結'+k]||'';u.setAttribute('aria-label','按鈕 '+(p+1)+' 網址');
+function caption(){toggle.textContent=u.hidden?(url(u.value)?'修改連結':'設定連結'):'收起連結'}caption();
+toggle.onclick=()=>{u.hidden=!u.hidden;caption();if(!u.hidden)u.focus()};
+u.oninput=()=>{a['連結'+k]=u.value.trim();update()};
+remove.textContent='移除';remove.disabled=list.length===1;remove.onclick=()=>{if(list.length<2)return;for(let b of ['標籤','連結']){for(let q=p;q<list.length-1;q++)a[b+list[q]]=a[b+list[q+1]];delete a[b+list.at(-1)]}draw(i)};
+box.append(label,toggle,remove,u)
+});return}
 for(let [k,v] of Object.entries(a)){if(k==='類型'||k==='_crop')continue;
 let l=document.createElement('label'),x=document.createElement(['內文','頁尾'].includes(k)?'textarea':'input');x.id=i+"-"+k;l.textContent=names[i]?.[k]?names[i][k]+'網址（可選）':k;l.append(x);t.append(l);
 if(k==='按鈕顏色')x.type='color';if(k==='標誌寬度')x.type='number';
