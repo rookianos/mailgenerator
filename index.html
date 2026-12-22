@@ -17,11 +17,13 @@
 #crop button{min-height:42px} .slot button.adjust{background:#dcf6ba;color:#182212}
 button:disabled{opacity:.42;cursor:default} </style>
 <header><img id=brand><span style="margin-right:auto">電郵生成器</span><label class=file>開啟專案<input hidden type=file accept=".json" id=loadFile></label><button onclick="saveProject()">儲存專案</button><button onclick="exportMail(false)">匯出 HTML</button><button class=primary onclick="exportMail(true)">下載 EML 草稿</button></header>
-<main><aside><b>照片上傳</b><br><small>上傳後可縮放、拖曳，按「套用」完成。依郵件順序排列，手機版先左後右。支援 JPG、PNG、GIF。</small><div class="photos" id="photos"></div><b>內容與版面</b><p id="weight" role="status">HTML 和 EML 匯出時會自動壓縮至 9 MB 以下。專案保留原圖。預設 5 張，新增一組「雙欄圖片」即可放 7 張。</p><p id=status></p><div id=form></div><nav><select id=kind><option>圖片</option><option>雙欄圖片</option><option>文字</option><option>按鈕</option><option>導覽</option></select><button onclick="add()">＋ 新增區塊</button></nav>
+<main><aside><button class="primary" id="shop" style="width:100%;font-weight:bold">SHOPLINE 上傳並複製</button>
+<small>按下上傳並確認後，圖片將公開存放於 Cloudinary。寄出後請保留圖片，以免舊信無法顯示。</small>
+<p><label class="file">批次加入照片<input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" id="batch"></label></p><p><small>依序填入空位，自動置中裁切。可逐張調整，或在下方區塊貼上 HTTPS 圖片網址。</small></p><b>照片上傳</b><br><small>上傳後可縮放、拖曳，按「套用」完成。依郵件順序排列，手機版先左後右。支援 JPG、PNG、GIF。</small><div class="photos" id="photos"></div><b>內容與版面</b><p id="weight" role="status">HTML 和 EML 匯出時會自動壓縮至 9 MB 以下。專案保留原圖。</p><p id=status></p><div id=form></div><nav><select id=kind><option>圖片</option><option>雙欄圖片</option><option>文字</option><option>按鈕</option><option>導覽</option></select><button onclick="add()">＋ 新增區塊</button></nav>
 <small>交接時請分享編輯器與儲存的 JSON 專案。關閉前請儲存。HTML 用於寄信平台，請填入公開圖片網址。EML 會內嵌本機圖片。寄送前請確認退訂設定並實際試寄。</small></aside>
 <section><nav id=sizes><b>點選預覽文字即可編輯</b><button class=on onclick="size(this,1000)">桌機</button><button onclick="size(this,768)">平板</button><button onclick="size(this,375)">手機</button><button onclick="size(this,320)">小螢幕</button></nav><iframe title="郵件預覽" sandbox="allow-same-origin" id=preview></iframe></section></main>
 
-<dialog id="crop"><b id="ct"></b><p>拖曳照片移動位置，雙指或滑桿縮放。縮小至未滿框時，空白處會填黑。套用後為靜態圖片。</p>
+<dialog id="fallback"><p>瀏覽器未允許自動複製。請按 ⌘ C 或 Ctrl C。</p><textarea readonly id="manual" style="width:65vw;height:35vh" onclick="this.select()"></textarea><form method="dialog"><button>關閉</button></form></dialog><dialog id="crop"><b id="ct"></b><p>拖曳照片移動位置，雙指或滑桿縮放。縮小至未滿框時，空白處會填黑。套用後為靜態圖片。</p>
 <canvas id="stage"></canvas>
 <nav><button id="minus">−</button><input id="zoom" aria-label="照片縮放" type="range" min="10" max="400" step="1"><button id="plus">＋</button><output id="percent"></output></nav>
 <nav><button id="resetCrop">滿框置中</button><button id="fitCrop">完整顯示</button><button onclick="$('crop').close()">取消</button><button class="primary" id="applyCrop">套用</button></nav></dialog>
@@ -202,6 +204,51 @@ throw Error('壓縮後仍達 9 MB，請減少圖片或區塊後重試。')
 }catch(e){status.textContent='未匯出。'+e.message;alert(status.textContent)}
 finally{buttons.forEach(b=>b.disabled=false)}
 }
+const sent=new Map();
+$('batch').onchange=function(){
+let queue=[...this.files];this.value='';
+let slots=[];
+for(let a of d.區塊)for(let k of ['圖片','右圖'])if(k in a&&!a[k])slots.push([a,k]);
+if(queue.length>slots.length){let n=queue.length-slots.length;if(!confirm('將在末尾新增 '+Math.ceil(n/2)+' 個圖片區塊，依選檔順序填入空位。'))return;
+while(n>0){let a=n>1?{類型:'雙欄圖片',...pair()}:{類型:'圖片',...photo()};d.區塊.push(a);slots.push([a,'圖片']);if(n>1)slots.push([a,'右圖']);n-=2}draw()}
+function next(){if(!queue.length)return;let [a,k]=slots.shift(),f=queue.shift(),r=new FileReader();
+r.onload=async()=>{try{let im=new Image();im.src=r.result;await im.decode();let c=document.createElement('canvas'),hero=a.類型==='圖片',w=c.width=hero?1200:600,h=c.height=hero?780:640,z=Math.max(w/im.width,h/im.height);
+let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.imageSmoothingQuality='high';ctx.drawImage(im,(w-im.width*z)/2,(h-im.height*z)/2,im.width*z,im.height*z);
+a._crop={...a._crop,[k]:{src:r.result,x:0,y:0,z:1}};a[k]=c.toDataURL('image/jpeg',.92);gallery();update()}catch{alert(f.name+' 無法讀取，請單獨補圖')}next()};r.onerror=()=>{alert(f.name+' 讀取失敗');next()};r.readAsDataURL(f)}
+next()
+}
+async function shopCode(html,files,cloud,preset,progress){
+let urls=[];
+for(let [i,data] of files.entries()){
+progress(i+1,files.length);
+let digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data));
+let key=JSON.stringify([cloud,preset,...new Uint8Array(digest)]);
+if(!sent.has(key)){
+let form=new FormData();form.append('upload_preset',preset);form.append('file',data);
+let res=await fetch('https://api.cloudinary.com/v1_1/'+cloud+'/image/upload',{method:'POST',body:form,signal:AbortSignal.timeout(60000)});
+let json=await res.json();
+if(!res.ok||!json.secure_url?.startsWith('https://'))throw Error(json.error?.message||'上傳失敗');
+sent.set(key,json.secure_url)}
+urls.push(sent.get(key))}
+let code=html.match(/<style>[\s\S]*?<\/style>/)[0]+'<div style="background:#f4f4f4;font-family:Arial,sans-serif;overflow-wrap:anywhere">'+html.split(/<body[^>]*>/)[1].split('</body>')[0]+'</div>';
+code=code.replace(/src="cid:img(\d+)@chronic\.local"/g,(_,i)=>'src="'+esc(urls[i])+'"');
+if(/src="(?:cid:|data:)/i.test(code)||new Blob([code]).size>=9000000)throw Error('圖片未完整轉換或內容過大');
+return code
+}
+$('shop').onclick=async()=>{
+let cloud='ullfzghc',preset='chronic_edm',status=$('weight');
+let files=[],html=render(files,false,d);
+if(/<img [^>]*src="http:/i.test(html))return alert('請改用 HTTPS 圖片網址');
+let warning=issues().split('。').filter(x=>x&&!x.startsWith('HTML 含')).join('。');
+if(!confirm((warning?warning+'。\n':'')+'將公開上傳使用中的圖片、標誌與圖示至 '+cloud+'，任何取得網址的人都可查看。繼續？'))return;
+document.querySelector('main').inert=true;document.querySelector('header').inert=true;
+try{
+let code=await shopCode(html,files,cloud,preset,(i,n)=>status.textContent='正在處理圖片 '+i+' / '+n);
+status.textContent='SHOPLINE 程式碼 '+new Blob([code]).size.toLocaleString()+' bytes';
+try{await navigator.clipboard.writeText(code);status.textContent+='，已複製，可貼至 HTML 編輯器。'}catch{$('manual').value=code;$('fallback').showModal();$('manual').select()}
+}catch(e){status.textContent='未複製，請重試。'+e.message;alert(status.textContent)}
+finally{document.querySelector('main').inert=false;document.querySelector('header').inert=false}
+}
+
 draw()
 </script></html>
-
