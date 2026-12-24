@@ -22,7 +22,7 @@ button:disabled{opacity:.42;cursor:default} </style>
 <label>收件匣預覽文字<input id="snippet" placeholder="選填，顯示在主旨旁或下方"></label>
 <p><small>主旨請另貼到 SHOPLINE 主旨欄。複製內文會取代剪貼簿裡的主旨。</small></p><button class="primary" id="shop" style="width:100%;font-weight:bold">上傳圖片並複製 SHOPLINE 內文</button>
 <small>按下上傳並確認後，圖片將公開存放於 Cloudinary。寄出後請保留圖片，以免舊信無法顯示。</small>
-<p><label class="file">批次加入照片<input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" id="batch"></label></p><p><small>雙欄照片為直式 3:4（600 × 800）。依序填入空位，自動置中裁切。可逐張調整，或在下方區塊貼上 HTTPS 圖片網址。</small></p><b>照片上傳</b><br><small>上傳後可縮放、拖曳，按「套用」完成。依郵件順序排列，手機版先左後右。支援 JPG、PNG、GIF。</small><div class="photos" id="photos"></div><b>內容與版面</b><p id="weight" role="status">HTML 和 EML 匯出時會自動壓縮至 9 MB 以下。專案保留原圖。</p><p id=status></p><div id=form></div><nav><select id=kind><option>圖片</option><option>雙欄圖片</option><option>文字</option><option>按鈕</option><option>導覽</option></select><button onclick="add()">＋ 新增區塊</button></nav>
+<p><label class="file">批次加入照片<input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" id="batch"></label></p><p><small>首圖為橫式 16:9（1200 × 675），雙欄照片為直式 3:4（600 × 800）。依序填入空位，自動置中裁切。可逐張調整，或在下方區塊貼上 HTTPS 圖片網址。</small></p><b>照片上傳</b><br><small>上傳後可縮放、拖曳，按「套用」完成。依郵件順序排列，手機版先左後右。支援 JPG、PNG、GIF。</small><div class="photos" id="photos"></div><b>內容與版面</b><p id="weight" role="status">HTML 和 EML 匯出時會自動壓縮至 9 MB 以下。專案保留原圖。</p><p id=status></p><div id=form></div><nav><select id=kind><option>圖片</option><option>雙欄圖片</option><option>文字</option><option>按鈕</option><option>導覽</option></select><button onclick="add()">＋ 新增區塊</button></nav>
 <small>交接時請分享編輯器與儲存的 JSON 專案。關閉前請儲存。HTML 用於寄信平台，請填入公開圖片網址。EML 會內嵌本機圖片。寄送前請確認退訂設定並實際試寄。</small></aside>
 <section><nav id=sizes><b>點選預覽文字即可編輯</b><button class=on onclick="size(this,1000)">桌機</button><button onclick="size(this,768)">平板</button><button onclick="size(this,375)">手機</button><button onclick="size(this,320)">小螢幕</button></nav><iframe title="郵件預覽" sandbox="allow-same-origin" id=preview></iframe></section></main>
 
@@ -49,10 +49,10 @@ return editing?'<span contenteditable="plaintext-only" data-id="'+n+'-'+key+'" a
 let s=d.設定,w=Math.min(280,Math.max(60,+s.標誌寬度||145)),link=(l,t)=>url(l)?'<a style="color:inherit;text-decoration:none" href="'+url(l)+'">'+t+'</a>':t;
 function pic(x,a,n,l){
 if(!x&&n===300)return link(l,'<div style="width:100%;aspect-ratio:3/4;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">'+esc(a||'')+'</div>');
-if(!x&&n===600){let height=390;return '<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td bgcolor="#000000" height="'+height+'" align="center" valign="middle" style="height:'+height+'px;color:white;font-size:22px;font-weight:bold;letter-spacing:3px">'+link(l,'<span style="color:white">'+esc(a||'')+'</span>')+'</td></tr></table>'}
+if(!x&&n===600)return link(l,'<div style="width:100%;aspect-ratio:16/9;background:#000;color:#fff;display:grid;place-items:center;overflow:hidden">'+esc(a||'')+'</div>');
 let src=url(x);
 if(/^data:image\/(png|jpeg|gif);base64,[a-z0-9+/=]+$/i.test(x)){src=x;if(files){src='cid:img'+files.length+'@chronic.local';files.push(x)}}
-return link(l,src?'<img width="'+n+'" style="display:block;width:100%;max-width:'+n+'px;height:auto;'+(n===300?'aspect-ratio:3/4;object-fit:cover;object-position:center;':'')+'background:#fff;color:#555" alt="'+esc(a)+'" src="'+src+'">':esc(a))}
+return link(l,src?'<img width="'+n+'" style="display:block;width:100%;max-width:'+n+'px;height:auto;'+(n===600?'aspect-ratio:16/9;object-fit:cover;object-position:center;':n===300?'aspect-ratio:3/4;object-fit:cover;object-position:center;':'')+'background:#fff;color:#555" alt="'+esc(a)+'" src="'+src+'">':esc(a))}
 let row=(t,p='0')=>'<tr><td align="center" style="padding:'+p+'">'+t+'</td></tr>',out=row(pic(s.標誌,'CHRONIC',w,s.首頁),'27px 0');
 for(let a of d.區塊){
 let im=()=>pic(a.圖片,a.替代文字,a.類型==='圖片'?600:300,a.連結);
@@ -96,7 +96,7 @@ count++;names[k]='第 '+count+' 張'+(a.類型==='雙欄圖片'?(k==='圖片'?'�
 async function adjust(a,k,i,name,source){
 let old=source?null:a._crop?.[k],src=source||old?.src||a[k],im=new Image;
 im.src=src;try{await im.decode()}catch{return alert('無法讀取圖片，請重新選擇檔案')}
-let dialog=$('crop'),c=$('stage'),ctx=c.getContext('2d'),hero=a.類型==='圖片',w=c.width=hero?1200:600,h=c.height=hero?780:800;
+let dialog=$('crop'),c=$('stage'),ctx=c.getContext('2d'),hero=a.類型==='圖片',w=c.width=hero?1200:600,h=c.height=hero?675:800;
 let cover=Math.max(w/im.width,h/im.height),fit=Math.min(w/im.width,h/im.height)/cover,z=old?.z||1,x=old?.x||0,y=old?.y||0,slider=$('zoom'),points=new Map;
 slider.min=Math.max(.001,Math.min(10,fit*100));slider.step='any';
 $('ct').textContent=name+'　調整構圖';
@@ -194,7 +194,20 @@ for(const a of project.區塊)if(a.類型==='雙欄圖片')for(const k of ['圖�
  ctx.fillStyle='black';ctx.fillRect(0,0,600,800);ctx.imageSmoothingQuality='high';ctx.drawImage(im,(600-W)/2+x,(800-H)/2+y,W,H);
  a._crop={...a._crop,[k]:{src,x,y,z}};a[k]=c.toDataURL('image/jpeg',.92);
 }}
-$('loadFile').onchange=async e=>{let old=d;try{let o=JSON.parse(await e.target.files[0].text());if(!Array.isArray(o.區塊)||!o.設定)throw Error();await portraitUpgrade(o);d=o;draw()}catch{d=old;draw();alert('請選擇編輯器儲存的 JSON 專案')}e.target.value=''}
+async function heroUpgrade(project){
+for(const a of project.區塊)if(a.類型==='圖片')for(const k of ['圖片']){
+ if(!/^data:image\//i.test(a[k]))continue;
+ const old=a._crop?.[k],im=new Image();im.src=a[k];await im.decode();
+ if(im.width*9===im.height*16)continue;
+ const src=old?.src||a[k];if(!/^data:image\//i.test(src))continue;
+ im.src=src;await im.decode();
+ const c=document.createElement('canvas');c.width=1200;c.height=675;
+ const ctx=c.getContext('2d'),z=old?.z||1,scale=Math.max(1200/im.width,675/im.height)*z,W=scale*im.width,H=scale*im.height;
+ const clamp=(v,m)=>Math.min(m,Math.max(-m,v||0)),x=clamp(old?.x,Math.abs(W-1200)/2),y=clamp(old?.y,Math.abs(H-675)/2);
+ ctx.fillStyle='black';ctx.fillRect(0,0,1200,675);ctx.imageSmoothingQuality='high';ctx.drawImage(im,(1200-W)/2+x,(675-H)/2+y,W,H);
+ a._crop={...a._crop,[k]:{src,x,y,z}};a[k]=c.toDataURL('image/jpeg',.92);
+}}
+$('loadFile').onchange=async e=>{let old=d;try{let o=JSON.parse(await e.target.files[0].text());if(!Array.isArray(o.區塊)||!o.設定)throw Error();await portraitUpgrade(o);await heroUpgrade(o);d=o;draw()}catch{d=old;draw();alert('請選擇編輯器儲存的 JSON 專案')}e.target.value=''}
 function serialize(eml,d){
 if(!eml)return render(null,false,d);
 let files=[],html=render(files,false,d),enc=x=>btoa(unescape(encodeURIComponent(x))),wrap=x=>x.match(/.{1,76}/g).join('\r\n'),parts=['X-Unsent: 1','Subject: =?UTF-8?B?'+enc(d.設定.主旨)+'?=','MIME-Version: 1.0','Content-Type: multipart/related; boundary="chronic_mail"','','--chronic_mail','Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',wrap(enc(html))];
@@ -258,7 +271,7 @@ for(let a of d.區塊)for(let k of ['圖片','右圖'])if(k in a&&!a[k])slots.pu
 if(queue.length>slots.length){let n=queue.length-slots.length;if(!confirm('將在末尾新增 '+Math.ceil(n/2)+' 個圖片區塊，依選檔順序填入空位。'))return;
 while(n>0){let a=n>1?{類型:'雙欄圖片',...pair()}:{類型:'圖片',...photo()};d.區塊.push(a);slots.push([a,'圖片']);if(n>1)slots.push([a,'右圖']);n-=2}draw()}
 function next(){if(!queue.length)return;let [a,k]=slots.shift(),f=queue.shift(),r=new FileReader();
-r.onload=async()=>{try{let im=new Image();im.src=r.result;await im.decode();let c=document.createElement('canvas'),hero=a.類型==='圖片',w=c.width=hero?1200:600,h=c.height=hero?780:800,z=Math.max(w/im.width,h/im.height);
+r.onload=async()=>{try{let im=new Image();im.src=r.result;await im.decode();let c=document.createElement('canvas'),hero=a.類型==='圖片',w=c.width=hero?1200:600,h=c.height=hero?675:800,z=Math.max(w/im.width,h/im.height);
 let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.imageSmoothingQuality='high';ctx.drawImage(im,(w-im.width*z)/2,(h-im.height*z)/2,im.width*z,im.height*z);
 a._crop={...a._crop,[k]:{src:r.result,x:0,y:0,z:1}};a[k]=c.toDataURL('image/jpeg',.92);gallery();update()}catch{alert(f.name+' 無法讀取，請單獨補圖')}next()};r.onerror=()=>{alert(f.name+' 讀取失敗');next()};r.readAsDataURL(f)}
 next()
